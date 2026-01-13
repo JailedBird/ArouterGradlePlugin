@@ -10,9 +10,9 @@
 
 ## 更新说明
 
-2026/01/12，更新 支持Java21  [`1.0.3-java21`]
+2026/01/12，更新 支持Java21  [`1.0.3`]
 
-- 说明：感谢 [jjjjjjava](https://github.com/jjjjjjava)  提交对 Java21的PR [https://github.com/JailedBird/ArouterGradlePlugin/pull/16](https://github.com/JailedBird/ArouterGradlePlugin/pull/16) 修复，升级对应ASM版本 & Java支持版本，有需求的朋友可以先试试 1.0.3-java21 版本；
+- 说明：感谢 [jjjjjjava](https://github.com/jjjjjjava)  提交对 Java21的PR [https://github.com/JailedBird/ArouterGradlePlugin/pull/16](https://github.com/JailedBird/ArouterGradlePlugin/pull/16) 修复，升级对应ASM版本 & Java支持版本，有需求的朋友可以先试试 1.0.3 版本；
 
   
 
@@ -82,7 +82,7 @@ buildscript {
     gradlePluginPortal()
   }
   dependencies {
-    classpath "io.github.JailedBird:arouter-gradle-plugin:1.0.2"
+    classpath "io.github.JailedBird:arouter-gradle-plugin:1.0.3"
   }
 }
 
