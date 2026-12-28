@@ -18,7 +18,7 @@
 - **编译提速 / 增量构建优化**：移除 `ALL + toTransform(CLASSES)` 全量单 JAR 方案，改为 `POST_COMPILATION_CLASSES` 只读扫描（覆盖 app、子模块和外部依赖）、路由聚合类 `toAppend(CLASSES)` 与仅 `LogisticsCenter` 的单类 Instrumentation；不再全量复制 class 和资源，保留增量 Dexing 边界，避免修改一个类导致大 JAR 重新进入 DEX 流程；
 - 构建要求：**AGP 9.0.0+、Gradle 9.1+**；AGP 7.4–8.x 请继续使用 1.0.3；
 - 开启 minify/R8 时需保留 ARouter 反射实例化所需的无参构造器，详见 [混淆配置](#混淆配置)；
-- 详细原理、方案对比与设计取舍见 [博客：AGP 9 ARouter 编译提速](./blog/agp9-arouter-auto-register.md)。
+- 详细原理、方案对比与设计取舍见 [博客：AGP 9 ARouter 编译提速](https://juejin.cn/post/7724246744178933794)。
 
 2026/01/12，更新 支持Java21  [`1.0.3`]
 
