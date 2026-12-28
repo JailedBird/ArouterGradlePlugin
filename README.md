@@ -4,9 +4,10 @@
 
 ## 简介
 
-本插件可实现 **AGP 9.0.0+** 下 [ARouter](https://github.com/alibaba/ARouter) 框架自动化注册，使用方法和 `com.alibaba:arouter-register` 基本一致，配置项保持兼容；
+本插件同时维护 1.x 和 2.x：
 
-> 2.0.0 起最低要求 **AGP 9.0.0 / Gradle 9.1.0 / JDK 17 / Android Studio Otter 3 Feature Drop (2025.2.3)+**。AGP 7.4–8.x 请继续使用 1.0.3。
+- **1.x**：本插件可实现 AGP 7.4+ 和 AGP 8 下 [ARouter](https://github.com/alibaba/ARouter) 框架自动化插桩，使用方法和 `com.alibaba:arouter-register` 完全一致，无缝替换；
+- **2.x**：本插件可实现 **AGP 9.0.0+** 下 ARouter 框架自动化注册，使用方法和 `com.alibaba:arouter-register` 基本一致，配置项保持兼容。
 
 
 
@@ -14,14 +15,10 @@
 
 2026/12/28，更新 2.0.0，适配 AGP 9 并重构字节码处理流程
 
-- 移除 `Scope.ALL + toTransform(CLASSES)` 全量 class 合并逻辑，不再把所有项目类、依赖 JAR 和资源复制成一个 JAR；
-- 使用 `Scope.ALL + POST_COMPILATION_CLASSES` 只读扫描 ARouter 生成的路由类；
-- 扫描任务只生成 3 个很小的聚合类，并通过 `Scope.PROJECT + toAppend(CLASSES)` 追加；
-- 使用 AGP Instrumentation API（`AsmClassVisitorFactory`）只对 `LogisticsCenter` 一个类插桩，保留 AGP 的增量 Dexing/构建缓存边界；
-- 构建要求升级：**AGP 9.0.0+、Gradle 9.1+、JDK 17+**；示例使用内置 Kotlin 2.2.10 / KSP 2.2.10-2.0.2；
-- 开启 minify/R8 时必须保留 ARouter 反射实例化所需的无参构造器，具体规则见 [混淆配置](#混淆配置)；
-- demo 同步升级 KSP 编译器到 `2.2.20-2.0.4`（支持 Kotlin 2.2）；
-- 配置项 `disableTransform`、`disableTransformWhenDebugBuild` 名称保持不变，行为不变。
+- 移除 `ALL + toTransform(CLASSES)` 全量单 JAR 方案，改为 `POST_COMPILATION_CLASSES` 只读扫描（覆盖 app、子模块和外部依赖）、路由聚合类 `toAppend(CLASSES)` 与仅 `LogisticsCenter` 的单类 Instrumentation，避免全量 class/资源复制并保留增量 Dexing 边界；
+- 构建要求：**AGP 9.0.0+、Gradle 9.1+**；AGP 7.4–8.x 请继续使用 1.0.3；
+- 开启 minify/R8 时需保留 ARouter 反射实例化所需的无参构造器，详见 [混淆配置](#混淆配置)；
+- 详细原理、方案对比与设计取舍见 [博客：AGP 9 ARouter 编译提速](./blog/agp9-arouter-auto-register.md)。
 
 2026/01/12，更新 支持Java21  [`1.0.3`]
 

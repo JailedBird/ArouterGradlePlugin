@@ -15,54 +15,17 @@
 
 仓库早期实测：**扫描路由类 11ms，全量 transform（stream copy + merge）1800+ms**；公开的 Booster 对照实验中，`ALL` 单 JAR 聚合把只改一个方法体的构建从 3.775s 拖到 91.030s，而逐类 Instrumentation 为 3.092s。具体耗时随工程规模变化，但结论一致：**避免 `ALL` 单 JAR 聚合，是编译提速的关键。**
 
-### 它解决什么问题
-
-一句话：**把 ARouter 自动注册从「ALL 作用域的 `toTransform` 全量读取 + 单 JAR 全量写出」改成了「只读扫描 + 极小产物追加 + 单类 Instrumentation」。**
-
-这正是旧实现慢的根因：
-
-- 旧实现会把 **app 自身的 class、所有子模块的 class、所有外部依赖 JAR 以及它们里面的资源** 全部读取一遍，再压缩写进一个输出 JAR；
-- 这个任务随着依赖规模线性增长，而 ARouter 真正关心的只有 `com/alibaba/android/arouter/routes/` 下面的少量路由类，以及 `LogisticsCenter.class` 这一个类；
-- 更严重的是，`Scope.ALL` 作用域改写 `ScopedArtifact.CLASSES` 会把原本独立的 project classes、subproject JAR、external library JAR 合并成一个整体，破坏 AGP 下游的增量 Dexing 边界。一个方法体变化，也可能导致大 JAR 重新进入昂贵的 DEX 流程。
-
-2.0.0 之后：
-
-- **不再使用 `Scope.ALL + toTransform(ScopedArtifact.CLASSES)`**；
-- 只通过只读的 `ScopedArtifact.POST_COMPILATION_CLASSES` 扫描路由类；
-- 只生成 3 个很小的聚合类，并通过 `Scope.PROJECT + toAppend(CLASSES)` 追加；
-- 只用 AGP Instrumentation API 改写 `LogisticsCenter` 一个类，不复制、不合并任何其他 class 和资源。
-
-所以，**如果你是因为 AGP 8/9 下 ARouter 自动注册插件接入 `toTransform` 后构建很慢、增量构建退化、`dexBuilder`/`mergeDex` 被拖慢而看到这篇文章，这个项目就是来解决这个问题的。**
-
-### 版本要求
-
-| 组件 | 最低版本 | 说明 |
-| --- | --- | --- |
-| 本插件 | 2.0.0 | 新架构从 2.0.0 开始 |
-| AGP | **9.0.0** | 依赖 `ScopedArtifact.POST_COMPILATION_CLASSES` |
-| Gradle | **9.1.0** | AGP 9.0 的最低要求 |
-
-> 仍在 AGP 7.4–8.x 的项目请继续使用插件 1.0.3。1.x 走的是旧的 `ALL + toTransform` 方案，能工作，但仍存在本文讨论的性能问题。
-
-### 接入方式
+### 版本要求与接入方式
 
 在 **app 模块**应用插件，ARouter 原有的依赖与路由类生成配置保持不变：
 
 ```kotlin
 plugins {
+    // 最低要求：AGP 9.0.0+、Gradle 9.1+
     id("com.android.application")
     id("io.github.JailedBird.ARouterPlugin") version "2.0.0"
 }
-
-dependencies {
-    implementation("com.alibaba:arouter-api:1.5.2")
-}
 ```
-
-注意：
-
-- Android Library 子模块**不要应用本插件**。子模块只需要按原有方式生成自己的路由类，由 app 模块依赖即可；插件会在 app 的 `Scope.ALL` 中扫描到子模块和外部 JAR 中的路由类。
-- 开启 `minifyEnabled = true` 时，必须保留 ARouter 反射实例化所需的无参构造器，具体配置见 [README · 混淆配置](https://github.com/JailedBird/ArouterGradlePlugin#混淆配置)。
 
 ## 1. 背景：AGP 7、8、9 的升级和 `toTransform` 为什么拉跨
 

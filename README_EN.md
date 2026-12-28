@@ -1,8 +1,11 @@
 # ArouterGradlePlugin
 
-With this plugin, you can automatically register routes in the [ARouter](https://github.com/alibaba/ARouter) framework for **AGP 9.0.0+**. Configuration is compatible with `com.alibaba:arouter-register`.
+This project maintains two lines:
 
-Starting with version 2.0.0, the minimum build toolchain is **AGP 9.0.0 / Gradle 9.1.0 / JDK 17 / Android Studio Otter 3 Feature Drop (2025.2.3)+**. Projects still on AGP 7.4–8.x should use version 1.0.3.
+- **1.x**: automatic bytecode instrumentation for [ARouter](https://github.com/alibaba/ARouter) on **AGP 7.4+ and AGP 8**, compatible with `com.alibaba:arouter-register`.
+- **2.x**: automatic route registration for ARouter on **AGP 9.0.0+**, compatible with the existing `com.alibaba:arouter-register` configuration.
+
+Starting with version 2.0.0, the minimum build requirements are **AGP 9.0.0 / Gradle 9.1.0**. Projects still on AGP 7.4–8.x should use version 1.0.3.
 
 Version 2.0.0 no longer merges every project/dependency class into one JAR. Instead it:
 
