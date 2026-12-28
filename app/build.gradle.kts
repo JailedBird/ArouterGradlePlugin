@@ -2,7 +2,6 @@
 
 plugins {
     id("com.android.application")
-    id("org.jetbrains.kotlin.android")
     id("com.google.devtools.ksp")
     id("io.github.JailedBird.ARouterPlugin")
 }
@@ -13,10 +12,6 @@ ksp {
 
 arouter_config {
     disableTransformWhenDebugBuild = false
-}
-
-android.sourceSets.all {
-    java.srcDir("build/generated/ksp/${name}/kotlin/")
 }
 
 android {
@@ -66,14 +61,12 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
-    kotlinOptions {
-        jvmTarget = "17"
-    }
 }
 
 dependencies {
     implementation("com.alibaba:arouter-api:1.5.2")
-    ksp("com.github.JailedBird:ArouterKspCompiler:1.8.20-1.0.7")
+    implementation(project(":feature"))
+    ksp("com.github.JailedBird:ArouterKspCompiler:2.2.20-2.0.4")
     implementation("com.alibaba:fastjson:1.2.9")
     implementation("androidx.core:core-ktx:1.7.0")
     implementation("androidx.appcompat:appcompat:1.4.1")

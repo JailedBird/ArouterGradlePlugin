@@ -4,11 +4,24 @@
 
 ## 简介
 
-本插件可实现AGP7.4+和AGP8下[ARouter](https://github.com/alibaba/ARouter)框架自动化插桩，使用方法和`com.alibaba:arouter-register` 完全一致，无缝替换；
+本插件可实现 **AGP 9.0.0+** 下 [ARouter](https://github.com/alibaba/ARouter) 框架自动化注册，使用方法和 `com.alibaba:arouter-register` 基本一致，配置项保持兼容；
+
+> 2.0.0 起最低要求 **AGP 9.0.0 / Gradle 9.1.0 / JDK 17 / Android Studio Otter 3 Feature Drop (2025.2.3)+**。AGP 7.4–8.x 请继续使用 1.0.3。
 
 
 
 ## 更新说明
+
+2026/12/28，更新 2.0.0，适配 AGP 9 并重构字节码处理流程
+
+- 移除 `Scope.ALL + toTransform(CLASSES)` 全量 class 合并逻辑，不再把所有项目类、依赖 JAR 和资源复制成一个 JAR；
+- 使用 `Scope.ALL + POST_COMPILATION_CLASSES` 只读扫描 ARouter 生成的路由类；
+- 扫描任务只生成 3 个很小的聚合类，并通过 `Scope.PROJECT + toAppend(CLASSES)` 追加；
+- 使用 AGP Instrumentation API（`AsmClassVisitorFactory`）只对 `LogisticsCenter` 一个类插桩，保留 AGP 的增量 Dexing/构建缓存边界；
+- 构建要求升级：**AGP 9.0.0+、Gradle 9.1+、JDK 17+**；示例使用内置 Kotlin 2.2.10 / KSP 2.2.10-2.0.2；
+- 开启 minify/R8 时必须保留 ARouter 反射实例化所需的无参构造器，具体规则见 [混淆配置](#混淆配置)；
+- demo 同步升级 KSP 编译器到 `2.2.20-2.0.4`（支持 Kotlin 2.2）；
+- 配置项 `disableTransform`、`disableTransformWhenDebugBuild` 名称保持不变，行为不变。
 
 2026/01/12，更新 支持Java21  [`1.0.3`]
 
@@ -35,6 +48,49 @@
 
 
 
+## 混淆配置
+
+开启 `minifyEnabled = true` / R8 后，ARouter 会通过 `RouteMeta` 中的类名反射实例化 Provider 和内部服务：
+
+```java
+clazz.getConstructor().newInstance();
+```
+
+如果 R8 删除了这些类的无参构造器，运行时会报：
+
+```text
+Init provider failed!
+java.lang.NoSuchMethodException: ...<init> []
+```
+
+请在 app 的混淆规则中加入：
+
+```proguard
+# ARouter 基础保留规则
+-keep public class com.alibaba.android.arouter.routes.**{*;}
+-keep public class com.alibaba.android.arouter.facade.**{*;}
+-keep class * implements com.alibaba.android.arouter.facade.template.ISyringe{*;}
+-keep interface * implements com.alibaba.android.arouter.facade.template.IProvider
+
+# 用户自定义的 IProvider 实现
+-keep class * implements com.alibaba.android.arouter.facade.template.IProvider {
+    public <init>();
+}
+
+# ARouter 内部服务，通过反射实例化
+-keep class com.alibaba.android.arouter.core.AutowiredServiceImpl {
+    public <init>();
+}
+-keep class com.alibaba.android.arouter.core.InterceptorServiceImpl {
+    public <init>();
+}
+
+# 避免 TypeWrapper 的匿名子类被混淆后丢失泛型信息
+-keep class ** extends com.alibaba.android.arouter.facade.model.TypeWrapper { *; }
+```
+
+
+
 ## 导入方法
 
 插件发布在 [ArouterPlugin](https://plugins.gradle.org/plugin/io.github.JailedBird.ARouterPlugin) ，点开即可查阅最全面的插件导入方式；
@@ -45,7 +101,7 @@ Using the [plugins DSL](https://docs.gradle.org/current/userguide/plugins.html#s
 
 ```kotlin
 plugins {
-    id("io.github.JailedBird.ARouterPlugin") version "1.0.2"
+    id("io.github.JailedBird.ARouterPlugin") version "2.0.0"
 }
 ```
 
@@ -57,7 +113,7 @@ buildscript {
         gradlePluginPortal()
     }
     dependencies {
-        classpath("io.github.JailedBird:arouter-gradle-plugin:1.0.2")
+        classpath("io.github.JailedBird:arouter-gradle-plugin:2.0.0")
     }
 }
 
@@ -70,7 +126,7 @@ Using the [plugins DSL](https://docs.gradle.org/current/userguide/plugins.html#s
 
 ```groovy
 plugins {
-  id "io.github.JailedBird.ARouterPlugin" version "1.0.2"
+  id "io.github.JailedBird.ARouterPlugin" version "2.0.0"
 }
 ```
 
@@ -82,7 +138,7 @@ buildscript {
     gradlePluginPortal()
   }
   dependencies {
-    classpath "io.github.JailedBird:arouter-gradle-plugin:1.0.3"
+  classpath "io.github.JailedBird:arouter-gradle-plugin:2.0.0"
   }
 }
 
@@ -91,59 +147,27 @@ apply plugin: "io.github.JailedBird.ARouterPlugin"
 
 
 
-## 插桩代码
+## 2.0.0 实现原理
 
-遍历注解处理器生成的路由信息，然后在loadRouterMap函数中插桩
+1. `ScanARouterRoutesTask` 通过 `ScopedArtifacts.Scope.ALL` 读取只读的 `ScopedArtifact.POST_COMPILATION_CLASSES`；
+2. 只遍历 `com/alibaba/android/arouter/routes/` 下的 class，识别 `IRouteRoot`、`IInterceptorGroup`、`IProviderGroup` 实现，不复制其它 class 或资源；
+3. 生成 3 个聚合类到 `cn.jailedbird.arouter.generated`，通过 `Scope.PROJECT + toAppend(ScopedArtifact.CLASSES, ...)` 追加，不读写同一个 `CLASSES` 产物；
+4. 通过 `variant.instrumentation.transformClassesWith(...)` 只对 `com.alibaba.android.arouter.core.LogisticsCenter` 插桩，在 `loadRouterMap()` 返回前调用 `registerRouteRoot`、`registerInterceptor`、`registerProvider` 注册聚合类；
+5. 聚合类在 `loadInto()` 中直接实例化扫描到的路由类，避免全量 class 变换，同时保留 ARouter 原有 `registerByPlugin=true` 的逻辑。
 
-```
-override fun visitInsn(opcode: Int) {
-    // generate code before return
-    if (opcode in Opcodes.IRETURN..Opcodes.RETURN) {
-        targetList?.forEach { scanSetting ->
-            scanSetting.classList.forEach { name ->
-                val className = name.replace("/", ".")
-                mv.visitLdcInsn(className)// 类名
-                
-                mv.visitMethodInsn(
-                    Opcodes.INVOKESTATIC,
-                    ScanSetting.GENERATE_TO_CLASS_NAME,
-                    ScanSetting.REGISTER_METHOD_NAME,
-                    "(Ljava/lang/String;)V",
-                    false
-                )
-            }
-        }
-    }
-    super.visitInsn(opcode)
-}
-```
+`disableTransform` / `disableTransformWhenDebugBuild` 仍然可用：关闭注册后，ARouter 会回退到原生 Dex 扫描。`disableTransformWhenDebugBuild=true` 可以避免 Debug 构建产生该插件任务。
 
-插桩后字节码如下：
+## Demo 多模块验证
 
-```
-.method public static loadRouterMap()V
-    .registers 1
-    
-    .line 63
-    const/4 v0, 0x0
-    sput-boolean v0, Lcom/alibaba/android/arouter/core/LogisticsCenter;->registerByPlugin:Z
+Demo 中包含两个模块：
 
-    .line 68
-    const-string v0, "com.alibaba.android.arouter.routes.ARouter$$Root$$app"
-    invoke-static {v0}, Lcom/alibaba/android/arouter/core/LogisticsCenter;->register(Ljava/lang/String;)V
-    
-    const-string v0, "com.alibaba.android.arouter.routes.ARouter$$Root$$arouterapi"
-    invoke-static {v0}, Lcom/alibaba/android/arouter/core/LogisticsCenter;->register(Ljava/lang/String;)V
-    
-    const-string v0, "com.alibaba.android.arouter.routes.ARouter$$Providers$$app"
-    invoke-static {v0}, Lcom/alibaba/android/arouter/core/LogisticsCenter;->register(Ljava/lang/String;)V
-    
-    const-string v0, "com.alibaba.android.arouter.routes.ARouter$$Providers$$arouterapi"
-    invoke-static {v0}, Lcom/alibaba/android/arouter/core/LogisticsCenter;->register(Ljava/lang/String;)V
+- `:app`：应用模块，应用本插件，提供 `/app/MainActivity` 和 `/app/SecondActivtiy`；
+- `:feature`：Android Library 模块，不应用本插件，只通过 ARouter KSP 生成自己的路由类和 `ARouter$$Root$$feature`；
+- `:app` 通过 `implementation(project(":feature"))` 依赖该模块；
+- 主界面点击 **Jump to Feature Module**，路由到 `/feature/test`，并传递参数 `from=app-main`；
+- 目标页显示 `Feature module route OK` 和 `from=app-main`，即表示跨模块路由扫描、注册和参数注入均正常。
 
-    return-void
-.end method
-```
+`debugScanARouterRoutesTask` 的日志应显示 `indexed 3 root(s)`（app、arouter-api、feature 各一个 Root）。
 
 
 
@@ -214,6 +238,12 @@ public class TypeWrapper<T> {
 - https://docs.gradle.org/
 
 - https://github.com/android/gradle-recipes
+
+- [ScopedArtifact.POST_COMPILATION_CLASSES](https://developer.android.google.cn/reference/tools/gradle-api/9.6/com/android/build/api/artifact/ScopedArtifact.POST_COMPILATION_CLASSES)
+
+- [ScopedArtifact.CLASSES](https://developer.android.google.cn/reference/tools/gradle-api/9.6/com/android/build/api/artifact/ScopedArtifact.CLASSES)
+
+- [Android Gradle 插件 API 更新](https://developer.android.google.cn/build/releases/gradle-plugin-api-updates?hl=zh-cn)
 
 - [你的插件想适配Transform Action? 可能还早了点](https://juejin.cn/post/7190196880469393463)
 

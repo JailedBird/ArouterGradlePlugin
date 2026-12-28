@@ -30,7 +30,19 @@
 # If single-type injection is used, that is, no interface is defined to implement IProvider, the following rules need to be added to protect the implementation
 # -keep class * implements com.alibaba.android.arouter.facade.template.IProvider
 
--keep class * implements com.alibaba.android.arouter.facade.template.IProvider
+-keep class * implements com.alibaba.android.arouter.facade.template.IProvider {
+    public <init>();
+}
+
+# ARouter instantiates its internal services through RouteMeta + reflection:
+# Class.getConstructor().newInstance(). R8 may remove the no-arg constructor even
+# when the class literal is still referenced by the generated provider metadata.
+-keep class com.alibaba.android.arouter.core.AutowiredServiceImpl {
+    public <init>();
+}
+-keep class com.alibaba.android.arouter.core.InterceptorServiceImpl {
+    public <init>();
+}
 
 
 # Please add these rules to your existing keep rules in order to suppress warnings.

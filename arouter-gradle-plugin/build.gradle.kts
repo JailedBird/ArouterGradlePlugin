@@ -2,8 +2,8 @@
 
 plugins {
     id("java-gradle-plugin")
-    id("org.jetbrains.kotlin.jvm") version "1.9.23"
-    id("com.gradle.plugin-publish") version "1.2.0"
+    id("org.jetbrains.kotlin.jvm") version "2.2.10"
+    id("com.gradle.plugin-publish") version "2.2.1"
 }
 
 repositories {
@@ -17,7 +17,7 @@ repositories {
 
 // The project version will be used as your plugin version when publishing.
 group = "io.github.JailedBird"
-version = "1.0.3"
+version = "2.0.0"
 
 //pluginBundle {
 //    vcsUrl = "https://github.com/JailedBird/ArouterGradlePlugin"
@@ -32,9 +32,9 @@ gradlePlugin {
         register("ARouterPlugin") {
             id = "io.github.JailedBird.ARouterPlugin"
             implementationClass = "cn.jailedbird.arouter_gradle_plugin.ARouterPlugin"
-            displayName = "Arouter AGP7.4+ plugin with Java 21 support"
-            description = "Arouter AGP7.4+ plugin with Java 21 support (ASM 9.7)"
-            tags = listOf("Arouter", "AGP7", "Arouter plugin", "AGP8", "Transform", "Auto Register")
+            displayName = "Arouter AGP 9 plugin"
+            description = "ARouter auto registration for AGP 9 using post-compilation class scanning and per-class instrumentation"
+            tags = listOf("Arouter", "AGP9", "Arouter plugin", "Instrumentation", "Auto Register")
         }
     }
 }
@@ -63,10 +63,12 @@ gradlePlugin {
 dependencies {
     implementation(kotlin("stdlib"))
     gradleApi()
-    compileOnly("com.android.tools.build:gradle:8.2.2")
-    compileOnly("commons-io:commons-io:2.8.0")
-    compileOnly("commons-codec:commons-codec:1.15")
-    // 升级 ASM 到 9.7 支持 Java 21 (class file version 65)
-    compileOnly("org.ow2.asm:asm-commons:9.7")
-    compileOnly("org.ow2.asm:asm-tree:9.7")
+    compileOnly("com.android.tools.build:gradle:9.0.0")
+    // Gradle/AGP 在运行期提供 ASM；这里只用于编译插件。
+    compileOnly("org.ow2.asm:asm:9.7")
+
+    testImplementation("junit:junit:4.13.2")
+    testImplementation("org.ow2.asm:asm:9.7")
+    testImplementation("org.ow2.asm:asm-tree:9.7")
+    testImplementation("org.ow2.asm:asm-util:9.7")
 }

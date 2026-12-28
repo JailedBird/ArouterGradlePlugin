@@ -23,4 +23,5 @@ dependencyResolutionManagement {
 }
 rootProject.name = "ArouterGradlePlugin"
 include(":app")
+include(":feature")
 includeBuild("arouter-gradle-plugin")
