@@ -34,7 +34,14 @@ gradlePlugin {
             implementationClass = "cn.jailedbird.arouter_gradle_plugin.ARouterPlugin"
             displayName = "Arouter AGP 9 plugin"
             description = "ARouter auto registration for AGP 9 using post-compilation class scanning and per-class instrumentation"
-            tags = listOf("Arouter", "AGP9", "Arouter plugin", "Instrumentation", "Auto Register")
+            tags = listOf(
+                "arouter",
+                "agp9",
+                "android",
+                "instrumentation",
+                "auto-register",
+                "build-speed",
+            )
         }
     }
 }
